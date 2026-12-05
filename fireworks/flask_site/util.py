@@ -3,7 +3,6 @@ import json
 
 from bson.objectid import ObjectId
 from flask.globals import current_app
-from flask.json import dumps
 
 
 class MongoJsonEncoder(json.JSONEncoder):
@@ -16,9 +15,11 @@ class MongoJsonEncoder(json.JSONEncoder):
 
 
 def jsonify(*args, **kwargs):
-    """flask.json.jsonify with cls=MongoJsonEncoder passed to flask.json.dumps.
+    """Return a JSON Flask response serialized with MongoJsonEncoder.
 
-    Body copied from flask==1.0.2 (latest);
+    Uses ``json.dumps`` directly rather than ``flask.json.dumps`` because
+    Flask >= 2.2 injects its own ``default`` handler via ``DefaultJSONProvider``,
+    which overrides ``MongoJsonEncoder.default``.
     """
     indent = None
     separators = (",", ":")
@@ -31,7 +32,10 @@ def jsonify(*args, **kwargs):
     # single args are passed directly to dumps()
     data = args[0] if len(args) == 1 else args or kwargs
 
+    mimetype = current_app.config.get("JSONIFY_MIMETYPE") or getattr(
+        getattr(current_app, "json", None), "mimetype", "application/json"
+    )
     return current_app.response_class(
-        dumps(data, indent=indent, separators=separators, cls=MongoJsonEncoder) + "\n",
-        mimetype=current_app.config.get("JSONIFY_MIMETYPE"),
+        json.dumps(data, indent=indent, separators=separators, cls=MongoJsonEncoder) + "\n",
+        mimetype=mimetype,
     )
